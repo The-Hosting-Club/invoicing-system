@@ -396,6 +396,89 @@ async def create_incoming_invoice(
     }
 
 
+
+
+@api_router.post("/payments")
+async def create_payment(
+    data: dict,
+    db: Session = Depends(get_db)
+):
+    """Record a payment and allocate to invoice."""
+    from app.db.models import Payment, PaymentAllocation
+    
+    # Create payment
+    payment = Payment(
+        tenant_id=data.get("tenant_id", 1),
+        payment_date=data.get("payment_date", date.today().isoformat()),
+        amount=data.get("amount"),
+        currency=data.get("currency", "EUR"),
+        method=data.get("method", "bank_transfer"),
+        reference=data.get("reference"),
+        notes=data.get("notes"),
+        source="manual"
+    )
+    db.add(payment)
+    db.flush()
+    
+    # Allocate to invoice if specified
+    invoice_id = data.get("invoice_id")
+    if invoice_id:
+        allocation = PaymentAllocation(
+            payment_id=payment.id,
+            invoice_id=invoice_id,
+            amount=data.get("amount")
+        )
+        db.add(allocation)
+        
+        # Update invoice status
+        invoice = db.query(Invoice).get(invoice_id)
+        if invoice:
+            total_paid = sum(a.amount for a in db.query(PaymentAllocation).filter(
+                PaymentAllocation.invoice_id == invoice_id
+            ).all()) + data.get("amount", 0)
+            
+            if total_paid >= invoice.total:
+                invoice.status = "PAID"
+                invoice.paid_at = date.today()
+            elif total_paid > 0:
+                invoice.status = "PARTIALLY_PAID"
+    
+    db.commit()
+    
+    return {
+        "id": payment.id,
+        "amount": str(payment.amount),
+        "status": "created"
+    }
+
+
+@api_router.get("/payments")
+async def list_payments(
+    tenant_id: Optional[int] = None,
+    db: Session = Depends(get_db)
+):
+    """List payments."""
+    from app.db.models import Payment
+    query = db.query(Payment)
+    if tenant_id:
+        query = query.filter(Payment.tenant_id == tenant_id)
+    payments = query.order_by(Payment.created_at.desc()).limit(100).all()
+    
+    return {
+        "payments": [
+            {
+                "id": p.id,
+                "payment_date": str(p.payment_date),
+                "amount": str(p.amount),
+                "currency": p.currency,
+                "method": p.method.value if p.method else None,
+                "reference": p.reference,
+            }
+            for p in payments
+        ]
+    }
+
+
 @api_router.get("/tenants")
 async def list_tenants(db: Session = Depends(get_db)):
     """List all tenants (companies)."""
