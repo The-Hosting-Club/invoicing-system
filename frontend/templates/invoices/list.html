@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% set active = "invoices" %}
+
+{% block title %}Rechnungen - Invoicing{% endblock %}
+
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+    <h1>Rechnungen</h1>
+    <a href="/invoices/new" class="btn btn-primary">+ Neue Rechnung</a>
+</div>
+
+<div class="card">
+    <!-- Filter -->
+    <form style="display: flex; gap: 15px; margin-bottom: 20px;" hx-get="/invoices" hx-target="#invoice-list" hx-trigger="change">
+        <select name="tenant_id" style="padding: 8px; border: 1px solid #ddd; border-radius: 5px;">
+            <option value="">Alle Firmen</option>
+            {% for t in tenants %}
+            <option value="{{ t.id }}">{{ t.name }}</option>
+            {% endfor %}
+        </select>
+        <select name="status" style="padding: 8px; border: 1px solid #ddd; border-radius: 5px;">
+            <option value="">Alle Status</option>
+            <option value="draft">Entwurf</option>
+            <option value="issued">Ausgestellt</option>
+            <option value="paid">Bezahlt</option>
+            <option value="cancelled">Storniert</option>
+        </select>
+    </form>
+    
+    <div id="invoice-list">
+        <table>
+            <thead>
+                <tr>
+                    <th>Nr.</th>
+                    <th>Firma</th>
+                    <th>Kunde</th>
+                    <th>Betrag</th>
+                    <th>Status</th>
+                    <th>Datum</th>
+                    <th>Aktion</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for inv in invoices %}
+                <tr>
+                    <td><strong>{{ inv.invoice_number or '-' }}</strong></td>
+                    <td>{{ inv.tenant_name }}</td>
+                    <td>{{ inv.customer_name }}</td>
+                    <td>{{ inv.total }} EUR</td>
+                    <td><span class="badge badge-{{ inv.status }}">{{ inv.status }}</span></td>
+                    <td>{{ inv.invoice_date }}</td>
+                    <td>
+                        <a href="/invoices/{{ inv.id }}" class="btn btn-sm btn-secondary">Details</a>
+                        {% if inv.status == 'draft' %}
+                        <button hx-post="/invoices/{{ inv.id }}/issue" hx-confirm="Rechnung finalisieren?" hx-swap="none" class="btn btn-sm btn-primary">Finalisieren</button>
+                        {% endif %}
+                        {% if inv.status == 'issued' %}
+                        <a href="/api/v1/invoices/{{ inv.id }}/pdf" class="btn btn-sm btn-secondary" target="_blank">PDF</a>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

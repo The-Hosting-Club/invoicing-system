@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% set active = "invoices" %}
+{% block title %}Eingangsrechnungen - Invoicing{% endblock %}
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+<h1>Eingangsrechnungen Inbox</h1>
+<a href="/incoming/new" class="btn btn-primary">+ Upload</a>
+</div>
+<div class="card">
+<table>
+<thead><tr><th>Datum</th><th>Lieferant</th><th>Rechnungsnr.</th><th>Betrag</th><th>Status</th><th>Quelle</th><th>Aktion</th></tr></thead>
+<tbody>
+{% for inv in invoices %}
+<tr>
+<td>{{ inv.invoice_date or '-' }}</td>
+<td><strong>{{ inv.supplier_name or '-' }}</strong></td>
+<td>{{ inv.invoice_number or '-' }}</td>
+<td>{{ inv.total or '-' }} {{ inv.currency }}</td>
+<td><span class="badge badge-{{ inv.status }}">{{ inv.status }}</span></td>
+<td>{{ inv.source or '-' }}</td>
+<td><a href="/incoming/{{ inv.id }}" class="btn btn-sm btn-secondary">Details</a></td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% endblock %}

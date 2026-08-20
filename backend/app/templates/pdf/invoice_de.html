@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <title>Rechnung {{ invoice.invoice_number }}</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            font-size: 10pt;
+            line-height: 1.4;
+            margin: 0;
+            padding: 20px;
+        }
+        .header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 30px;
+        }
+        .company-info {
+            width: 50%;
+        }
+        .invoice-info {
+            width: 50%;
+            text-align: right;
+        }
+        .invoice-number {
+            font-size: 14pt;
+            font-weight: bold;
+            color: #333;
+        }
+        .recipient {
+            margin-bottom: 30px;
+            padding: 10px;
+            background: #f5f5f5;
+        }
+        .lines-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+        }
+        .lines-table th {
+            background: #333;
+            color: white;
+            padding: 8px;
+            text-align: left;
+        }
+        .lines-table td {
+            padding: 8px;
+            border-bottom: 1px solid #ddd;
+        }
+        .lines-table .amount {
+            text-align: right;
+        }
+        .totals {
+            width: 300px;
+            margin-left: auto;
+            margin-bottom: 30px;
+        }
+        .totals table {
+            width: 100%;
+        }
+        .totals td {
+            padding: 4px;
+        }
+        .totals .label {
+            text-align: left;
+        }
+        .totals .amount {
+            text-align: right;
+        }
+        .totals .total-row {
+            font-weight: bold;
+            font-size: 12pt;
+            border-top: 2px solid #333;
+        }
+        .city-tax {
+            margin-bottom: 20px;
+            padding: 10px;
+            background: #fff3cd;
+            border: 1px solid #ffc107;
+        }
+        .legal-notes {
+            font-size: 8pt;
+            color: #666;
+            margin-top: 30px;
+            padding-top: 10px;
+            border-top: 1px solid #ddd;
+        }
+        .footer {
+            margin-top: 50px;
+            font-size: 8pt;
+            color: #666;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="company-info">
+            <strong>{{ company.name }}</strong><br>
+            {{ company.address }}<br>
+            {{ company.postcode }} {{ company.city }}<br>
+            {% if company.uid_number %}UID: {{ company.uid_number }}<br>{% endif %}
+            {% if company.email %}E-Mail: {{ company.email }}<br>{% endif %}
+        </div>
+        <div class="invoice-info">
+            <div class="invoice-number">Rechnung</div>
+            <div>Nr.: {{ invoice.invoice_number }}</div>
+            <div>Datum: {{ invoice.invoice_date }}</div>
+            {% if invoice.due_date %}<div>Fällig: {{ invoice.due_date }}</div>{% endif %}
+        </div>
+    </div>
+    
+    <div class="recipient">
+        <strong>{{ customer.name }}</strong><br>
+        {% if customer.address %}{{ customer.address }}<br>{% endif %}
+        {% if customer.postcode or customer.city %}{{ customer.postcode }} {{ customer.city }}<br>{% endif %}
+        {% if customer.uid_number %}UID: {{ customer.uid_number }}{% endif %}
+    </div>
+    
+    <table class="lines-table">
+        <thead>
+            <tr>
+                <th>Beschreibung</th>
+                <th>Menge</th>
+                <th>Einzelpreis</th>
+                <th>Netto</th>
+                <th>USt</th>
+                <th>Brutto</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for line in invoice.lines %}
+            <tr>
+                <td>{{ line.description }}</td>
+                <td>{{ line.quantity }} {{ line.unit }}</td>
+                <td class="amount">{{ line.unit_price }} EUR</td>
+                <td class="amount">{{ line.net_amount }} EUR</td>
+                <td class="amount">{{ line.tax_rate_value }}%</td>
+                <td class="amount">{{ line.gross_amount }} EUR</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    
+    <div class="totals">
+        <table>
+            <tr>
+                <td class="label">Nettobetrag:</td>
+                <td class="amount">{{ invoice.subtotal }} EUR</td>
+            </tr>
+            <tr>
+                <td class="label">Umsatzsteuer ({{ tax_rate }}%):</td>
+                <td class="amount">{{ invoice.tax_amount }} EUR</td>
+            </tr>
+            <tr class="total-row">
+                <td class="label">Gesamtbetrag:</td>
+                <td class="amount">{{ invoice.total }} EUR</td>
+            </tr>
+        </table>
+    </div>
+    
+    {% if invoice.city_tax_amount and invoice.city_tax_amount > 0 %}
+    <div class="city-tax">
+        <strong>Ortstaxe Wien:</strong> {{ invoice.city_tax_amount }} EUR<br>
+        <small>(Separat ausgewiesene Tourismusabgabe, nicht in der Umsatzsteuer-Basis enthalten)</small>
+    </div>
+    {% endif %}
+    
+    {% if invoice.is_kleinbetragsrechnung %}
+    <div class="legal-notes">
+        <strong>Hinweis:</strong> Kleinbetragsrechnung gemäß § 11 Abs. 6 UStG 1994.
+    </div>
+    {% endif %}
+    
+    {% if legal_notes %}
+    <div class="legal-notes">
+        {{ legal_notes }}
+    </div>
+    {% endif %}
+    
+    <div class="footer">
+        {{ company.name }} | {{ company.address }}, {{ company.postcode }} {{ company.city }}<br>
+        {% if company.iban %}IBAN: {{ company.iban }}{% endif %}
+        {% if company.bic %} | BIC: {{ company.bic }}{% endif %}
+    </div>
+</body>
+</html>

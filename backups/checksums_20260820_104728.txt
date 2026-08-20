@@ -1,0 +1,2 @@
+e724a4e3348dc876a1f32bafe49d01a33012a2148baf600ebfe63674d26b8191  /opt/invoicing/backups/db_20260820_104728.sql.gz
+80f3ac718fe6f8a878fa03fdfbf4274f871332fd236e552ccbbec4388fd6d1e8  /opt/invoicing/backups/storage_20260820_104728.tar.gz

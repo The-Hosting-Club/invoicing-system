@@ -1,0 +1,150 @@
+version: '3.8'
+
+services:
+  # ── PostgreSQL (isolated instance, not shared with guestportal) ──
+  postgres:
+    image: postgres:16-alpine
+    container_name: invoicing-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: invoicing
+      POSTGRES_USER: invoicing
+      POSTGRES_PASSWORD: 
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5433:5432"  # Port 5433 to avoid conflict with guestportal-db on 5432
+    networks:
+      - invoicing
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U invoicing"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Redis for task queue ──
+  redis:
+    image: redis:7-alpine
+    container_name: invoicing-redis
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+    networks:
+      - invoicing
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── FastAPI Backend ──
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: invoicing-backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://invoicing:invoicing_4f9148964df5adf3ee22177c@postgres:5432/invoicing
+      REDIS_URL: redis://redis:6379/0
+    volumes:
+      - ./backend:/app
+      - storage_data:/app/storage
+    ports:
+      - "127.0.0.1:8091:8000"  # Port 8091 for backend API
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - invoicing
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.invoicing.rule=Host(\"invoicing.\")
+      - traefik.http.routers.invoicing.tls=true
+      - traefik.http.routers.invoicing.entrypoints=websecure
+      - traefik.http.routers.invoicing.tls.certresolver=mytlschallenge
+      - traefik.http.services.invoicing.loadbalancer.server.port=8000
+      # Security headers
+      - traefik.http.middlewares.invoicing-headers.headers.SSLRedirect=true
+      - traefik.http.middlewares.invoicing-headers.headers.STSSeconds=315360000
+      - traefik.http.middlewares.invoicing-headers.headers.browserXSSFilter=true
+      - traefik.http.middlewares.invoicing-headers.headers.contentTypeNosniff=true
+      - traefik.http.middlewares.invoicing-headers.headers.forceSTSHeader=true
+      - traefik.http.middlewares.invoicing-headers.headers.STSIncludeSubdomains=true
+      - traefik.http.routers.invoicing.middlewares=invoicing-headers@docker
+
+  # ── RQ Worker for async tasks (PDF, email, sync) ──
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: invoicing-worker
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://invoicing:invoicing_4f9148964df5adf3ee22177c@postgres:5432/invoicing
+      REDIS_URL: redis://redis:6379/0
+    command: rq worker --url redis://redis:6379/0 --with-scheduler
+    volumes:
+      - ./backend:/app
+      - storage_data:/app/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - invoicing
+
+  # ── Redis Commander (optional, for debugging) ──
+  # Uncomment for development:
+  # redis-commander:
+  #   image: rediscommander/redis-commander:latest
+  #   container_name: invoicing-redis-commander
+  #   environment:
+  #     - REDIS_HOSTS=local:redis:6379
+  #   ports:
+  #     - "127.0.0.1:8092:8081"
+  #   networks:
+  #     - invoicing
+
+
+  # ── Admin Frontend ──
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: invoicing-frontend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://invoicing:invoicing_4f9148964df5adf3ee22177c@postgres:5432/invoicing
+    volumes:
+      - ./frontend:/app
+    ports:
+      - "127.0.0.1:8092:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - invoicing
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.invoicing-ui.rule=Host(\"invoicing.srv1024500.hstgr.cloud\") && PathPrefix(\"/\")
+      - traefik.http.routers.invoicing-ui.tls=true
+      - traefik.http.routers.invoicing-ui.entrypoints=websecure
+      - traefik.http.routers.invoicing-ui.tls.certresolver=mytlschallenge
+      - traefik.http.services.invoicing-ui.loadbalancer.server.port=8000
+
+volumes:
+  postgres_data:
+  redis_data:
+  storage_data:
+
+networks:
+  invoicing:
+    external: true
+    name: invoicing_invoicing

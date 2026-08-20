@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% set active = "customers" %}
+
+{% block title %}Kunden - Invoicing{% endblock %}
+
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+    <h1>Kunden</h1>
+    <button hx-get="/customers/new" hx-target="#new-customer" class="btn btn-primary">+ Neuer Kunde</button>
+</div>
+
+<div id="new-customer"></div>
+
+<div class="card">
+    <table>
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Typ</th>
+                <th>UID</th>
+                <th>E-Mail</th>
+                <th>Firma</th>
+                <th>Aktion</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for c in customers %}
+            <tr>
+                <td><strong>{{ c.name }}</strong></td>
+                <td>{{ "Firma" if c.is_company else "Privat" }}</td>
+                <td>{{ c.uid_number or "-" }}</td>
+                <td>{{ c.email or "-" }}</td>
+                <td>{{ c.tenant_name }}</td>
+                <td>
+                    <a href="/customers/{{ c.id }}" class="btn btn-sm btn-secondary">Details</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
